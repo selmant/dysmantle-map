@@ -159,5 +159,23 @@ main {
   font-size: calc(var(--zoomlevel) + 7px);
 }
 .leaflet-tooltip.city3 {
-  font-size: calc(var(--zoomlevel) + 5px);
+ font-size: calc(var(--zoomlevel) + 5px);
+}
+.missing-row {
+ cursor: pointer;
+ padding: 4px 8px;
+ border-radius: 4px;
+ white-space: normal;
+ max-width: 720px;
+}
+.missing-row:hover {
+ background-color: #00000050;
+}
+.save-status {
+ font-size: 14px;
+ color: #cccccc;
+ margin-top: 6px;
+}
+.save-stat {
+ font-size: 16px;
 }

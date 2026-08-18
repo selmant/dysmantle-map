@@ -41,31 +41,32 @@ const map = new L.Map('map', {
 });
 map.fitBounds(lastBoundsIsland);
 
-const mainLayer = L.tileLayer('tiles/{z}/{x}/{y}.jpg', {
+const TILE_BASE = 'https://ogmods.github.io/dysmantle-map';
+const mainLayer = L.tileLayer(TILE_BASE + '/tiles/{z}/{x}/{y}.jpg', {
 	maxNativeZoom: mapNativeMaxZoom,
 	bounds: maxBoundsIsland,
 	tms: false,
 }).addTo(map);
 
-const undercrownLayer = L.tileLayer('tiles_undercrown/{z}/{x}/{y}.jpg', {
+const undercrownLayer = L.tileLayer(TILE_BASE + '/tiles_undercrown/{z}/{x}/{y}.jpg', {
 	maxNativeZoom: mapNativeMaxZoom,
 	minNativeZoom: 3,
 	bounds: maxBoundsUndercrown,
 	tms: false,
 });
-const dlc1Layer = L.tileLayer('tiles_dlc1/{z}/{x}/{y}.jpg', {
+const dlc1Layer = L.tileLayer(TILE_BASE + '/tiles_dlc1/{z}/{x}/{y}.jpg', {
 	maxNativeZoom: mapNativeMaxZoom,
 	minNativeZoom: 3,
 	bounds: maxBoundsDlc1,
 	tms: false,
 });
-const dlc2Layer = L.tileLayer('tiles_dlc2/{z}/{x}/{y}.jpg', {
+const dlc2Layer = L.tileLayer(TILE_BASE + '/tiles_dlc2/{z}/{x}/{y}.jpg', {
 	maxNativeZoom: mapNativeMaxZoom,
 	minNativeZoom: 3,
 	bounds: maxBoundsDlc2,
 	tms: false,
 });
-const dlc3Layer = L.tileLayer('tiles_dlc3/{z}/{x}/{y}.jpg', {
+const dlc3Layer = L.tileLayer(TILE_BASE + '/tiles_dlc3/{z}/{x}/{y}.jpg', {
 	maxNativeZoom: mapNativeMaxZoom,
 	minNativeZoom: 3,
 	bounds: maxBoundsDlc3,
@@ -325,7 +326,7 @@ function updateData() {
 function setupPOIScreen() {
 	var html = "";
 	getPOIStatuses().then((poiStatuses) => {
-		for (let index = 1; index <= 21; index++) {
+		for (let index = 1; index <= 34; index++) {
 			const area = getAreaName(index);
 			const pois = markersData.filter((poi) => poi.t == index);
 			html += `<div class="title">${area}:</div>`;
@@ -349,7 +350,7 @@ function setupPOIScreen() {
 				const loc = poi.map ?? "island";
 				var pos = map.unproject([poi.x, poi.y], mapNativeMaxZoom);
 				if (currentIsland != loc) {
-					switchMap(pos);
+					showIsland(loc, pos);
 				} else {
 					togglePOIStatus(id, true);
 				}
@@ -357,39 +358,38 @@ function setupPOIScreen() {
 		});
 	});
 }
-function switchMap(pos) {
-	if (map.hasLayer(mainLayer)) {
-		lastBoundsIsland = map.getBounds();
-		map.removeLayer(mainLayer);
-		map.addLayer(undercrownLayer);
-		currentIsland = "undercrown";
-		updateBounds(maxBoundsUndercrown, lastBoundsUndercrown, pos);
-	} else if (map.hasLayer(undercrownLayer)) {
-		lastBoundsUndercrown = map.getBounds();
-		map.removeLayer(undercrownLayer);
-		map.addLayer(dlc1Layer);
-		currentIsland = "dlc1";
-		updateBounds(maxBoundsDlc1, lastBoundsDlc1, pos);
-	} else if (map.hasLayer(dlc1Layer)) {
-		lastBoundsDlc1 = map.getBounds();
-		map.removeLayer(dlc1Layer);
-		map.addLayer(dlc2Layer);
-		currentIsland = "dlc2";
-		updateBounds(maxBoundsDlc2, lastBoundsDlc2, pos);
-	} else if (map.hasLayer(dlc2Layer)) {
-		lastBoundsDlc2 = map.getBounds();
-		map.removeLayer(dlc2Layer);
-		map.addLayer(dlc3Layer);
-		currentIsland = "dlc3";
-		updateBounds(maxBoundsDlc3, lastBoundsDlc3, pos);
-	} else {
-		lastBoundsDlc3 = map.getBounds();
-		map.removeLayer(dlc3Layer);
-		map.addLayer(mainLayer);
-		currentIsland = "island";
-		updateBounds(maxBoundsIsland, lastBoundsIsland, pos);
+const islandDefs = {
+	island: { layer: mainLayer, max: maxBoundsIsland, getLast: () => lastBoundsIsland, setLast: (b) => { lastBoundsIsland = b; } },
+	undercrown: { layer: undercrownLayer, max: maxBoundsUndercrown, getLast: () => lastBoundsUndercrown, setLast: (b) => { lastBoundsUndercrown = b; } },
+	dlc1: { layer: dlc1Layer, max: maxBoundsDlc1, getLast: () => lastBoundsDlc1, setLast: (b) => { lastBoundsDlc1 = b; } },
+	dlc2: { layer: dlc2Layer, max: maxBoundsDlc2, getLast: () => lastBoundsDlc2, setLast: (b) => { lastBoundsDlc2 = b; } },
+	dlc3: { layer: dlc3Layer, max: maxBoundsDlc3, getLast: () => lastBoundsDlc3, setLast: (b) => { lastBoundsDlc3 = b; } },
+};
+const islandOrder = ["island", "undercrown", "dlc1", "dlc2", "dlc3"];
+
+function showIsland(name, pos) {
+	const target = islandDefs[name];
+	if (!target) return;
+	const currentName = islandOrder.find((id) => map.hasLayer(islandDefs[id].layer)) || currentIsland;
+	const current = islandDefs[currentName];
+	if (currentName !== name) {
+		if (current) {
+			current.setLast(map.getBounds());
+			map.removeLayer(current.layer);
+		}
+		map.addLayer(target.layer);
+		currentIsland = name;
+		updateBounds(target.max, target.getLast(), pos);
+		updateData();
+	} else if (pos != null) {
+		map.flyTo(pos, 6, { animate: false });
 	}
-	updateData();
+}
+
+function switchMap(pos) {
+	const idx = islandOrder.indexOf(currentIsland);
+	const next = islandOrder[(idx + 1) % islandOrder.length];
+	showIsland(next, pos);
 }
 function updateBounds(maxBounds, fitBounds, pos) {
 	map.setMaxBounds(maxBounds);
